@@ -1,0 +1,34 @@
+name: weekly refit
+
+# Every Monday at 17:00 UTC (midday in New York), take a fresh SPX snapshot,
+# refit Heston and record the row. track.py records nothing on a day with no
+# SPX session or with a snapshot that looks broken.
+on:
+  schedule:
+    - cron: "0 17 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Refit to a fresh SPX snapshot
+        id: refit
+        continue-on-error: true
+        run: python track.py
+      - name: Commit the new row
+        if: steps.refit.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results figures README.md
+          git diff --cached --quiet || git commit -m "Weekly refit, $(date -u +%Y-%m-%d)"
+          git push
